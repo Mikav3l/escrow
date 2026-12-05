@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validSlug,slugify,makeSlug,esc,totals,sizeLabel,amount,safeUrl} from '../src/core.js';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('slug validation and cryptographic random suffix',()=>{assert.equal(slugify('A Brand / Promo!'),'a-brand-promo');assert(validSlug('brand-promo-v1'));assert(!validSlug('../secret'));assert(!validSlug('A b'));const a=makeSlug('Brand Promo'),b=makeSlug('Brand Promo');assert(validSlug(a));assert.notEqual(a,b);assert.match(a,/^brand-promo-[a-f0-9]{24}$/);assert(validSlug(makeSlug('a'.repeat(250))));});
+test('untrusted HTML is escaped and script URLs rejected',()=>{assert.equal(esc('<img src=x onerror="alert(1)">'),'&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');assert.equal(safeUrl('javascript:alert(1)'),'');});
+test('revenue is paid only and separated by currency',()=>{assert.deepEqual(totals([{payment_status:'paid',currency:'ETB',price_amount:'50'},{payment_status:'paid',currency:'USD',price_amount:5},{payment_status:'unpaid',currency:'ETB',price_amount:100},{payment_status:'verifying',currency:'ETB',price_amount:10}]),{ETB:50,USD:5});assert.equal(amount(18500,'ETB'),'ETB 18,500.00');assert.equal(sizeLabel(1048576),'1.0 MB');});
+test('locked client renders a placeholder without a video source',()=>{const s=read('src/app.js');const locked=s.slice(s.indexOf('function renderVideo()'),s.indexOf("if(stage.querySelector('video'))"));assert.match(locked,/payment_status!=='paid'/);assert.match(locked,/blur-placeholder/);assert(!locked.includes('<video'));assert(!s.includes('p.preview_video_url'));});
+test('frontend uses receipt endpoint, stale-proof manual approval and no public preview upload',()=>{const s=read('src/api.js');assert.match(s,/submit-payment-receipt/);assert.match(s,/approve_vault_receipt/);assert.match(s,/p_receipt_path:expectedReceipt/);assert(!s.includes("upload('previews'"));assert(!read('config.js').includes('SUPABASE_SERVICE_ROLE_KEY'));});
